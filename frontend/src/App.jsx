@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import './App.css'
+import DataService from './services/DataService'
 
 import Dashboard from './components/Dashboard'
 import Obat from './components/Obat'
@@ -11,22 +12,66 @@ import Tidur from './components/Tidur'
 import Ringkasan from './components/Ringkasan'
 
 function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [user, setUser] = useState(() => DataService.getCurrentUser())
   const [isLoginPanel, setIsLoginPanel] = useState(true)
   const [activeTab, setActiveTab] = useState('dashboard')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
 
-  const handleLogin = (e) => {
+  // State Form Login & Register
+  const [loginForm, setLoginForm] = useState({ username: '', password: '' })
+  const [regForm, setRegForm] = useState({ nama: '', username: '', no_wa: '', password: '' })
+
+  // State Edit Profil / Nomor WA
+  const [showProfileModal, setShowProfileModal] = useState(false)
+  const [profileForm, setProfileForm] = useState({ nama: user?.nama || '', no_wa: user?.no_wa || '' })
+
+  const handleLogin = async (e) => {
     e.preventDefault()
-    setIsAuthenticated(true)
+    setError('')
+    setLoading(true)
+    try {
+      const loggedUser = await DataService.login(loginForm.username, loginForm.password)
+      setUser(loggedUser)
+      setProfileForm({ nama: loggedUser.nama, no_wa: loggedUser.no_wa })
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
   }
 
-  const handleRegister = (e) => {
+  const handleRegister = async (e) => {
     e.preventDefault()
-    setIsAuthenticated(true)
+    setError('')
+    setLoading(true)
+    try {
+      const newUser = await DataService.register(regForm)
+      setUser(newUser)
+      setProfileForm({ nama: newUser.nama, no_wa: newUser.no_wa })
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault()
+    try {
+      const updated = await DataService.updateProfile(profileForm)
+      setUser(updated)
+      setShowProfileModal(false)
+      alert('Profil & Nomor WhatsApp berhasil diperbarui!')
+    } catch (err) {
+      alert(err.message)
+    }
   }
 
   const handleLogout = () => {
-    setIsAuthenticated(false)
+    DataService.logout()
+    setUser(null)
+    setActiveTab('dashboard')
   }
 
   const renderTab = () => {
@@ -51,7 +96,7 @@ function App() {
     </li>
   )
 
-  if (isAuthenticated) {
+  if (user) {
     return (
       <div id="main-app">
         <nav className="navbar navbar-expand-lg km-navbar fixed-top">
@@ -71,15 +116,47 @@ function App() {
                 <NavItem id="ringkasan" icon="fa-chart-bar" label="Ringkasan" />
               </ul>
               <div className="d-flex align-items-center gap-2 ms-2">
-                <div className="navbar-avatar" style={{ background: 'rgba(255,255,255,0.2)', width: '35px', height: '35px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 'bold' }}>U</div>
-                <span className="navbar-username" style={{ color: 'white' }}>User</span>
-                <button className="btn btn-sm btn-outline-light ms-2" onClick={handleLogout} title="Keluar">
+                <button
+                  className="btn btn-sm btn-outline-light d-flex align-items-center gap-2"
+                  onClick={() => { setProfileForm({ nama: user.nama, no_wa: user.no_wa }); setShowProfileModal(true) }}
+                  title="Atur Nomor WhatsApp"
+                >
+                  <i className="fa-brands fa-whatsapp text-success"></i>
+                  <span>{user.nama}</span>
+                </button>
+                <button className="btn btn-sm btn-outline-light ms-1" onClick={handleLogout} title="Keluar">
                   <i className="fa-solid fa-right-from-bracket"></i>
                 </button>
               </div>
             </div>
           </div>
         </nav>
+
+        {/* Modal Pengaturan Nomor WhatsApp User */}
+        {showProfileModal && (
+          <div className="modal d-block" style={{ background: 'rgba(0,0,0,0.5)' }}>
+            <div className="modal-dialog modal-dialog-centered">
+              <div className="modal-content km-modal p-4">
+                <div className="d-flex justify-content-between align-items-center mb-3">
+                  <h5 className="fw-bold text-maroon mb-0"><i className="fa-brands fa-whatsapp text-success me-2"></i>Pengaturan Akun & WhatsApp</h5>
+                  <button className="btn-close" onClick={() => setShowProfileModal(false)}></button>
+                </div>
+                <form onSubmit={handleSaveProfile}>
+                  <div className="mb-3">
+                    <label className="km-label">Nama Lengkap</label>
+                    <input type="text" className="km-input" value={profileForm.nama} onChange={e => setProfileForm({ ...profileForm, nama: e.target.value })} required />
+                  </div>
+                  <div className="mb-4">
+                    <label className="km-label">Nomor WhatsApp Aktif (untuk Notifikasi)</label>
+                    <input type="text" className="km-input" placeholder="081234567890" value={profileForm.no_wa} onChange={e => setProfileForm({ ...profileForm, no_wa: e.target.value })} required />
+                    <small className="text-muted">Peringatan stok obat habis & jadwal reminder akan dikirim ke nomor ini.</small>
+                  </div>
+                  <button type="submit" className="btn-km-primary w-100">Simpan Perubahan</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="km-main-content" style={{ marginTop: '80px', padding: '20px' }}>
           {renderTab()}
@@ -88,10 +165,8 @@ function App() {
     )
   }
 
-  // Jika belum login, tampilkan Auth Panel
   return (
     <div id="auth-screen">
-      <div className="auth-bg-decor"></div>
       <div className="auth-left">
         <div className="auth-brand-wrap animate-fade-in">
           <div className="auth-logo-circle mb-4">
@@ -101,73 +176,80 @@ function App() {
           <p className="auth-brand-sub">Health Tracker untuk Anak Kos</p>
           <div className="auth-features mt-4">
             <div className="auth-feature-item"><i className="fa-solid fa-pills"></i> Pantau stok obatmu</div>
-            <div className="auth-feature-item"><i className="fa-solid fa-utensils"></i> Catat pola makan harian</div>
-            <div className="auth-feature-item"><i className="fa-solid fa-droplet"></i> Tracker air minum</div>
-            <div className="auth-feature-item"><i className="fa-solid fa-moon"></i> Monitor pola tidur</div>
-            <div className="auth-feature-item"><i className="fa-solid fa-bell"></i> Reminder kesehatan</div>
+            <div className="auth-feature-item"><i className="fa-brands fa-whatsapp"></i> Notifikasi otomatis ke WhatsApp</div>
+            <div className="auth-feature-item"><i className="fa-solid fa-utensils"></i> Analisis & rekomendasi gizi harian</div>
+            <div className="auth-feature-item"><i className="fa-solid fa-notes-medical"></i> Saran penanganan keluhan sakit</div>
           </div>
         </div>
       </div>
       <div className="auth-right">
-        {/* LOGIN */}
         {isLoginPanel ? (
           <div id="panel-login" className="auth-panel animate-slide-up">
             <h2 className="auth-panel-title">Masuk</h2>
             <p className="auth-panel-sub">Selamat datang kembali!</p>
-            <form onSubmit={handleLogin} noValidate>
+            {error && <div className="auth-error">{error}</div>}
+            <form onSubmit={handleLogin}>
               <div className="mb-3">
                 <label className="km-label">Username</label>
                 <div className="km-input-icon-wrap">
                   <i className="fa-solid fa-user km-input-icon"></i>
-                  <input type="text" className="km-input km-input-icon-pad w-100" placeholder="Masukkan username" required />
+                  <input type="text" className="km-input km-input-icon-pad w-100" placeholder="Masukkan username" value={loginForm.username} onChange={e => setLoginForm({ ...loginForm, username: e.target.value })} required />
                 </div>
               </div>
               <div className="mb-4">
                 <label className="km-label">Password</label>
                 <div className="km-input-icon-wrap">
                   <i className="fa-solid fa-lock km-input-icon"></i>
-                  <input type="password" className="km-input km-input-icon-pad w-100" placeholder="Masukkan password" required />
+                  <input type="password" className="km-input km-input-icon-pad w-100" placeholder="Masukkan password" value={loginForm.password} onChange={e => setLoginForm({ ...loginForm, password: e.target.value })} required />
                 </div>
               </div>
-              <button type="submit" className="btn-km-primary w-100 mb-3" style={{ padding: '12px', borderRadius: '10px', background: 'var(--maroon)', color: 'white', border: 'none' }}>
-                <i className="fa-solid fa-arrow-right-to-bracket me-2"></i>Masuk
+              <button type="submit" disabled={loading} className="btn-km-primary w-100 mb-3" style={{ padding: '12px', borderRadius: '10px' }}>
+                <i className="fa-solid fa-arrow-right-to-bracket me-2"></i>{loading ? 'Memproses...' : 'Masuk'}
               </button>
               <p className="text-center auth-switch-text">
-                Belum punya akun? <a href="#" onClick={(e) => { e.preventDefault(); setIsLoginPanel(false) }} className="auth-link">Daftar sekarang</a>
+                Belum punya akun? <a href="#" onClick={(e) => { e.preventDefault(); setError(''); setIsLoginPanel(false) }} className="auth-link">Daftar sekarang</a>
               </p>
             </form>
           </div>
         ) : (
           <div id="panel-register" className="auth-panel animate-slide-up">
             <h2 className="auth-panel-title">Daftar</h2>
-            <p className="auth-panel-sub">Buat akun KosMed gratis.</p>
-            <form onSubmit={handleRegister} noValidate>
+            <p className="auth-panel-sub">Buat akun KosMed & hubungkan WhatsApp-mu.</p>
+            {error && <div className="auth-error">{error}</div>}
+            <form onSubmit={handleRegister}>
               <div className="mb-3">
                 <label className="km-label">Nama Lengkap</label>
                 <div className="km-input-icon-wrap">
                   <i className="fa-solid fa-id-card km-input-icon"></i>
-                  <input type="text" className="km-input km-input-icon-pad w-100" placeholder="Nama kamu" required />
+                  <input type="text" className="km-input km-input-icon-pad w-100" placeholder="Nama kamu" value={regForm.nama} onChange={e => setRegForm({ ...regForm, nama: e.target.value })} required />
+                </div>
+              </div>
+              <div className="mb-3">
+                <label className="km-label">Nomor WhatsApp (untuk Notifikasi)</label>
+                <div className="km-input-icon-wrap">
+                  <i className="fa-brands fa-whatsapp km-input-icon"></i>
+                  <input type="text" className="km-input km-input-icon-pad w-100" placeholder="Contoh: 081234567890" value={regForm.no_wa} onChange={e => setRegForm({ ...regForm, no_wa: e.target.value })} required />
                 </div>
               </div>
               <div className="mb-3">
                 <label className="km-label">Username</label>
                 <div className="km-input-icon-wrap">
                   <i className="fa-solid fa-user km-input-icon"></i>
-                  <input type="text" className="km-input km-input-icon-pad w-100" placeholder="Buat username unik" required />
+                  <input type="text" className="km-input km-input-icon-pad w-100" placeholder="Buat username unik" value={regForm.username} onChange={e => setRegForm({ ...regForm, username: e.target.value })} required />
                 </div>
               </div>
-              <div className="mb-3">
+              <div className="mb-4">
                 <label className="km-label">Password</label>
                 <div className="km-input-icon-wrap">
                   <i className="fa-solid fa-lock km-input-icon"></i>
-                  <input type="password" className="km-input km-input-icon-pad w-100" placeholder="Min. 6 karakter" required />
+                  <input type="password" className="km-input km-input-icon-pad w-100" placeholder="Min. 6 karakter" value={regForm.password} onChange={e => setRegForm({ ...regForm, password: e.target.value })} required />
                 </div>
               </div>
-              <button type="submit" className="btn-km-primary w-100 mb-3" style={{ padding: '12px', borderRadius: '10px', background: 'var(--maroon)', color: 'white', border: 'none' }}>
-                <i className="fa-solid fa-user-plus me-2"></i>Buat Akun
+              <button type="submit" disabled={loading} className="btn-km-primary w-100 mb-3" style={{ padding: '12px', borderRadius: '10px' }}>
+                <i className="fa-solid fa-user-plus me-2"></i>{loading ? 'Mendaftar...' : 'Buat Akun'}
               </button>
               <p className="text-center auth-switch-text">
-                Sudah punya akun? <a href="#" onClick={(e) => { e.preventDefault(); setIsLoginPanel(true) }} className="auth-link">Masuk di sini</a>
+                Sudah punya akun? <a href="#" onClick={(e) => { e.preventDefault(); setError(''); setIsLoginPanel(true) }} className="auth-link">Masuk di sini</a>
               </p>
             </form>
           </div>
