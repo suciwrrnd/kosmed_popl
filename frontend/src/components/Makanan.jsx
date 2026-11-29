@@ -1,10 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import DataService from '../services/DataService';
 
 export default function Makanan() {
-  const [makananList, setMakananList] = useState(DataService.getMakanan());
+  const [makananList, setMakananList] = useState([]);
   const [form, setForm] = useState({ nama: '', waktu: 'pagi' });
   const [foodType, setFoodType] = useState(null);
+  const [latestRec, setLatestRec] = useState(null);
+
+  const loadData = async () => {
+    const data = await DataService.getMakanan();
+    setMakananList(data);
+  };
+
+  useEffect(() => { loadData(); }, []);
 
   const handleInput = (val) => {
     setForm({ ...form, nama: val });
@@ -12,10 +20,11 @@ export default function Makanan() {
     setFoodType(result.type ? result : null);
   };
 
-  const handleAdd = (e) => {
+  const handleAdd = async (e) => {
     e.preventDefault();
-    DataService.addMakanan({ ...form, kategori: foodType ? foodType.type : 'cukup_sehat' });
-    setMakananList(DataService.getMakanan());
+    const created = await DataService.addMakanan({ ...form, kategori: foodType ? foodType.type : '' });
+    setLatestRec(created);
+    await loadData();
     setForm({ nama: '', waktu: 'pagi' });
     setFoodType(null);
   };
@@ -47,8 +56,18 @@ export default function Makanan() {
     <div className="tab-view animate-slide-up">
       <div className="page-header mb-4">
         <h2 className="page-title"><i className="fa-solid fa-utensils me-2"></i>Tracker Makanan</h2>
-        <p className="page-subtitle">Catat apa yang kamu makan hari ini</p>
+        <p className="page-subtitle">Catat pola makan dan dapatkan rekomendasi gizi penyeimbang</p>
       </div>
+
+      {latestRec && latestRec.rekomendasi && (
+        <div className={`km-alert ${latestRec.kategori === 'kurang_sehat' ? 'km-alert-danger' : latestRec.kategori === 'sehat' ? 'km-alert-info' : 'km-alert-warning'} mb-4`}>
+          <i className="fa-solid fa-lightbulb km-alert-icon text-maroon"></i>
+          <div className="km-alert-text">
+            <strong>Rekomendasi Sistem untuk "{latestRec.nama}":</strong><br />
+            {latestRec.rekomendasi}
+          </div>
+        </div>
+      )}
 
       <div className="row g-4">
         <div className="col-lg-4">
@@ -83,20 +102,23 @@ export default function Makanan() {
 
         <div className="col-lg-8">
           <div className="km-card p-4 h-100">
-            <h5 className="fw-semibold text-maroon mb-3"><i className="fa-solid fa-clock-rotate-left me-2"></i>Riwayat Hari Ini</h5>
+            <h5 className="fw-semibold text-maroon mb-3"><i className="fa-solid fa-clock-rotate-left me-2"></i>Riwayat Makanan & Saran Gizi</h5>
             {makananList.length === 0
               ? <p className="text-muted">Belum ada makanan yang dicatat.</p>
               : (
                 <div className="table-responsive">
                   <table className="table km-table">
                     <thead>
-                      <tr><th>Waktu</th><th>Makanan</th><th>Status</th></tr>
+                      <tr><th>Waktu</th><th>Makanan & Saran</th><th>Status</th></tr>
                     </thead>
                     <tbody>
                       {makananList.map(m => (
                         <tr key={m.id}>
                           <td style={{ textTransform: 'capitalize' }}>{m.waktu}</td>
-                          <td className="fw-medium">{m.nama}</td>
+                          <td>
+                            <div className="fw-semibold">{m.nama}</div>
+                            {m.rekomendasi && <small className="text-muted d-block mt-1"><i className="fa-solid fa-sparkles text-maroon me-1"></i>{m.rekomendasi}</small>}
+                          </td>
                           <td>{getBadge(m.kategori)}</td>
                         </tr>
                       ))}

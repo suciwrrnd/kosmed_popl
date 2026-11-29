@@ -1,25 +1,42 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import DataService from '../services/DataService';
 
 export default function Obat() {
-  const [obatList, setObatList] = useState(DataService.getObat());
+  const [obatList, setObatList] = useState([]);
   const [form, setForm] = useState({ nama: '', kegunaan: '', stok: '' });
+  const [waToast, setWaToast] = useState('');
 
-  const handleAdd = (e) => {
+  const loadData = async () => {
+    const data = await DataService.getObat();
+    setObatList(data);
+  };
+
+  useEffect(() => { loadData(); }, []);
+
+  const handleAdd = async (e) => {
     e.preventDefault();
-    DataService.addObat({ ...form, stok: parseInt(form.stok) || 0 });
-    setObatList(DataService.getObat());
+    const stokInt = parseInt(form.stok) || 0;
+    await DataService.addObat({ ...form, stok: stokInt });
+    if (stokInt <= 1) {
+      setWaToast(`Peringatan stok menipis untuk "${form.nama}" telah dikirim ke WhatsApp-mu!`);
+      setTimeout(() => setWaToast(''), 5000);
+    }
+    await loadData();
     setForm({ nama: '', kegunaan: '', stok: '' });
   };
 
-  const ubahStok = (id, change) => {
-    DataService.updateStokObat(id, change);
-    setObatList(DataService.getObat());
+  const ubahStok = async (id, change) => {
+    const res = await DataService.updateStokObat(id, change);
+    if (res.waNotified) {
+      setWaToast(`⚠️ Stok "${res.nama}" menipis/habis! Notifikasi telah dikirim ke WhatsApp-mu.`);
+      setTimeout(() => setWaToast(''), 5000);
+    }
+    await loadData();
   };
 
-  const hapus = (id) => {
-    DataService.deleteObat(id);
-    setObatList(DataService.getObat());
+  const hapus = async (id) => {
+    await DataService.deleteObat(id);
+    await loadData();
   };
 
   const getStatus = (stok) => {
@@ -32,8 +49,15 @@ export default function Obat() {
     <div className="tab-view animate-slide-up">
       <div className="page-header mb-4">
         <h2 className="page-title"><i className="fa-solid fa-pills me-2"></i>Stok Obat</h2>
-        <p className="page-subtitle">Pantau ketersediaan obat-obatan di kosmu</p>
+        <p className="page-subtitle">Pantau ketersediaan obat di kosmu (Otomatis kirim peringatan ke WA jika stok ≤ 1)</p>
       </div>
+
+      {waToast && (
+        <div className="km-alert km-alert-warning mb-4">
+          <i className="fa-brands fa-whatsapp km-alert-icon text-success fs-4"></i>
+          <div className="km-alert-text fw-semibold">{waToast}</div>
+        </div>
+      )}
 
       <div className="km-card p-4 mb-4">
         <h5 className="fw-semibold text-maroon mb-3"><i className="fa-solid fa-plus me-2"></i>Tambah Obat</h5>
