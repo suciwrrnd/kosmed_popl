@@ -370,3 +370,37 @@ select.km-input option { background:#fff; color:var(--text-primary); }
     .skor-circle-wrap { width:120px; height:120px; }
     .skor-number { font-size:2rem; }
 }
+
+/* === Responsive Navbar & Main Content === */
+.km-main-content {
+  margin-top: 76px;
+  padding: 20px;
+}
+
+.km-navbar-toggler:focus {
+  box-shadow: none;
+  outline: none;
+}
+
+@media (max-width: 1199.98px) {
+  .km-mobile-menu {
+    background: inherit;
+    padding: 12px 4px 16px;
+    margin-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+    max-height: calc(100vh - 70px);
+    overflow-y: auto;
+  }
+
+  .km-mobile-menu .km-navlink {
+    padding: 10px 14px;
+    border-radius: 8px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .km-main-content {
+    margin-top: 68px;
+    padding: 12px;
+  }
+}
