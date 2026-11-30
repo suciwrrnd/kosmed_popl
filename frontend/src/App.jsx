@@ -15,6 +15,7 @@ function App() {
   const [user, setUser] = useState(() => DataService.getCurrentUser())
   const [isLoginPanel, setIsLoginPanel] = useState(true)
   const [activeTab, setActiveTab] = useState('dashboard')
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -72,11 +73,17 @@ function App() {
     DataService.logout()
     setUser(null)
     setActiveTab('dashboard')
+    setMobileMenuOpen(false)
+  }
+
+  const handleSelectTab = (tabId) => {
+    setActiveTab(tabId)
+    setMobileMenuOpen(false)
   }
 
   const renderTab = () => {
     switch (activeTab) {
-      case 'dashboard': return <Dashboard setTab={setActiveTab} />
+      case 'dashboard': return <Dashboard setTab={handleSelectTab} />
       case 'obat': return <Obat />
       case 'makanan': return <Makanan />
       case 'air': return <Air />
@@ -84,14 +91,21 @@ function App() {
       case 'keluhan': return <Keluhan />
       case 'tidur': return <Tidur />
       case 'ringkasan': return <Ringkasan />
-      default: return <Dashboard setTab={setActiveTab} />
+      default: return <Dashboard setTab={handleSelectTab} />
     }
   }
 
   const NavItem = ({ id, icon, label }) => (
     <li className="nav-item">
-      <a className={`nav-link km-navlink ${activeTab === id ? 'active' : ''}`} href="#" onClick={(e) => { e.preventDefault(); setActiveTab(id) }}>
-        <i className={`fa-solid ${icon} me-1`}></i>{label}
+      <a
+        className={`nav-link km-navlink ${activeTab === id ? 'active' : ''}`}
+        href="#"
+        onClick={(e) => {
+          e.preventDefault()
+          handleSelectTab(id)
+        }}
+      >
+        <i className={`fa-solid ${icon} me-2 me-xl-1`}></i>{label}
       </a>
     </li>
   )
@@ -99,13 +113,31 @@ function App() {
   if (user) {
     return (
       <div id="main-app">
-        <nav className="navbar navbar-expand-lg km-navbar fixed-top">
-          <div className="container-fluid px-4">
-            <a className="navbar-brand km-brand" href="#" onClick={(e) => { e.preventDefault(); setActiveTab('dashboard') }}>
+        <nav className="navbar navbar-expand-xl km-navbar fixed-top">
+          <div className="container-fluid px-3 px-md-4">
+            <a
+              className="navbar-brand km-brand"
+              href="#"
+              onClick={(e) => {
+                e.preventDefault()
+                handleSelectTab('dashboard')
+              }}
+            >
               <i className="fa-solid fa-heart-pulse me-2"></i>KosMed
             </a>
-            <div className="collapse navbar-collapse d-flex justify-content-between">
-              <ul className="navbar-nav mx-auto gap-1">
+
+            <button
+              className="navbar-toggler km-navbar-toggler border-0"
+              type="button"
+              aria-label="Toggle navigation"
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+            >
+              <i className={`fa-solid ${mobileMenuOpen ? 'fa-xmark' : 'fa-bars'} text-white fs-4`}></i>
+            </button>
+
+            <div className={`collapse navbar-collapse ${mobileMenuOpen ? 'show km-mobile-menu' : ''}`}>
+              <ul className="navbar-nav mx-auto gap-1 my-2 my-xl-0">
                 <NavItem id="dashboard" icon="fa-gauge" label="Dashboard" />
                 <NavItem id="obat" icon="fa-pills" label="Stok Obat" />
                 <NavItem id="makanan" icon="fa-utensils" label="Makanan" />
@@ -115,17 +147,27 @@ function App() {
                 <NavItem id="tidur" icon="fa-moon" label="Tidur" />
                 <NavItem id="ringkasan" icon="fa-chart-bar" label="Ringkasan" />
               </ul>
-              <div className="d-flex align-items-center gap-2 ms-2">
+
+              <div className="d-flex flex-column flex-xl-row align-items-stretch align-items-xl-center gap-2 pt-2 pt-xl-0 border-top border-xl-0 border-light border-opacity-25">
                 <button
-                  className="btn btn-sm btn-outline-light d-flex align-items-center gap-2"
-                  onClick={() => { setProfileForm({ nama: user.nama, no_wa: user.no_wa }); setShowProfileModal(true) }}
+                  className="btn btn-sm btn-outline-light d-flex align-items-center justify-content-center gap-2"
+                  onClick={() => {
+                    setProfileForm({ nama: user.nama, no_wa: user.no_wa })
+                    setShowProfileModal(true)
+                    setMobileMenuOpen(false)
+                  }}
                   title="Atur Nomor WhatsApp"
                 >
                   <i className="fa-brands fa-whatsapp text-success"></i>
-                  <span>{user.nama}</span>
+                  <span className="text-truncate" style={{ maxWidth: '140px' }}>{user.nama}</span>
                 </button>
-                <button className="btn btn-sm btn-outline-light ms-1" onClick={handleLogout} title="Keluar">
+                <button
+                  className="btn btn-sm btn-outline-light d-flex align-items-center justify-content-center gap-2"
+                  onClick={handleLogout}
+                  title="Keluar"
+                >
                   <i className="fa-solid fa-right-from-bracket"></i>
+                  <span className="d-xl-none">Keluar</span>
                 </button>
               </div>
             </div>
@@ -158,7 +200,7 @@ function App() {
           </div>
         )}
 
-        <div className="km-main-content" style={{ marginTop: '80px', padding: '20px' }}>
+        <div className="km-main-content">
           {renderTab()}
         </div>
       </div>
