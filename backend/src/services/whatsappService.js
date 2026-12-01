@@ -1,4 +1,4 @@
-const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState } = require('@whiskeysockets/baileys');
 const qrcode = require('qrcode-terminal');
 const pino = require('pino');
 const path = require('path');
@@ -10,12 +10,9 @@ async function initWhatsApp() {
   const { state, saveCreds } = await useMultiFileAuthState(
     path.join(__dirname, '../data/wa_session')
   );
-  const { version } = await fetchLatestBaileysVersion();
 
   sock = makeWASocket({
-    version,
     auth: state,
-    browser: ['Ubuntu', 'Chrome', '20.0.04'],
     logger: pino({ level: 'silent' }),
   });
 
